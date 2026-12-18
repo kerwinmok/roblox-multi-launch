@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "roblox-multi-launcher"
+version = "0.1.0"
+description = "Local Windows session manager for running isolated Roblox instances"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+dependencies = [
+    "psutil>=5.9",
+]
+
+[project.optional-dependencies]
+tray = [
+    "pystray>=0.19",
+    "Pillow>=10.0",
+]
+dev = [
+    "pytest>=8.0",
+]
+
+[project.scripts]
+rml = "roblox_multi_launcher.cli:main"
+rml-ui = "roblox_multi_launcher.ui:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
