@@ -8,7 +8,8 @@ from tkinter import messagebox, ttk
 
 from .errors import LauncherError
 from .manager import SessionManager
-from .models import SessionState
+from .models import DEFAULT_ROBLOX_URL, SessionState, SlotConfig, SlotKind
+from .tray import TrayController, is_tray_available
 
 BG = "#0f172a"
 PANEL = "#1e293b"
@@ -47,6 +48,103 @@ def format_slot_row(state: SessionState) -> tuple[str, str, str, str, str, str]:
     )
 
 
+class AddSlotDialog(tk.Toplevel):
+    """Modal dialog for creating an additional Roblox launch slot."""
+
+    def __init__(self, parent: tk.Misc, on_create) -> None:
+        super().__init__(parent)
+        self._on_create = on_create
+        self.title("Add Slot")
+        self.configure(bg=BG)
+        self.resizable(False, False)
+        self.transient(parent)
+        self.grab_set()
+
+        self.id_var = tk.StringVar(value="slot-c")
+        self.name_var = tk.StringVar(value="Chrome Alt (Win32)")
+        self.kind_var = tk.StringVar(value=SlotKind.WIN32_WEB.value)
+        self.url_var = tk.StringVar(value=DEFAULT_ROBLOX_URL)
+        self.path_var = tk.StringVar(value="")
+        self.isolate_var = tk.BooleanVar(value=True)
+
+        body = tk.Frame(self, bg=BG, padx=16, pady=14)
+        body.pack(fill="both", expand=True)
+
+        fields = [
+            ("Slot ID", tk.Entry(body, textvariable=self.id_var, bg=PANEL, fg=FG, insertbackground=FG, relief="flat")),
+            ("Name", tk.Entry(body, textvariable=self.name_var, bg=PANEL, fg=FG, insertbackground=FG, relief="flat")),
+            (
+                "Source Type",
+                ttk.Combobox(
+                    body,
+                    textvariable=self.kind_var,
+                    values=[kind.value for kind in SlotKind],
+                    state="readonly",
+                ),
+            ),
+            ("Target URL / URI", tk.Entry(body, textvariable=self.url_var, bg=PANEL, fg=FG, insertbackground=FG, relief="flat")),
+            ("Custom Path (opt)", tk.Entry(body, textvariable=self.path_var, bg=PANEL, fg=FG, insertbackground=FG, relief="flat")),
+        ]
+        for row, (label, widget) in enumerate(fields):
+            tk.Label(body, text=label, bg=BG, fg=MUTED, anchor="w", font=("Segoe UI", 9, "bold")).grid(
+                row=row, column=0, sticky="w", padx=(0, 12), pady=5
+            )
+            widget.grid(row=row, column=1, sticky="ew", pady=5, ipady=3)
+
+        tk.Checkbutton(
+            body,
+            text="Isolate Chrome profile (--user-data-dir)",
+            variable=self.isolate_var,
+            bg=BG,
+            fg=FG,
+            selectcolor=PANEL,
+            activebackground=BG,
+            activeforeground=FG,
+        ).grid(row=len(fields), column=0, columnspan=2, sticky="w", pady=(6, 8))
+
+        btns = tk.Frame(body, bg=BG)
+        btns.grid(row=len(fields) + 1, column=0, columnspan=2, sticky="e", pady=(6, 0))
+        tk.Button(
+            btns,
+            text="Cancel",
+            command=self.destroy,
+            bg=PANEL_ALT,
+            fg=FG,
+            relief="flat",
+            padx=12,
+            pady=5,
+        ).pack(side="left", padx=(0, 8))
+        tk.Button(
+            btns,
+            text="Add Slot",
+            command=self._submit,
+            bg=ACCENT,
+            fg=BG,
+            relief="flat",
+            padx=12,
+            pady=5,
+            font=("Segoe UI", 9, "bold"),
+        ).pack(side="left")
+
+        body.columnconfigure(1, minsize=240)
+
+    def _submit(self) -> None:
+        try:
+            slot = SlotConfig(
+                id=self.id_var.get(),
+                name=self.name_var.get(),
+                kind=SlotKind(self.kind_var.get()),
+                target_url=self.url_var.get(),
+                isolate_profile=bool(self.isolate_var.get()),
+                custom_path=self.path_var.get().strip() or None,
+            )
+            self._on_create(slot)
+        except LauncherError as exc:
+            messagebox.showerror("Invalid Slot", exc.format_user_message(), parent=self)
+            return
+        self.destroy()
+
+
 class MultiLauncherApp:
     """Main desktop dashboard window for roblox-multi-launch."""
 
@@ -54,6 +152,7 @@ class MultiLauncherApp:
         self.root = root
         self.manager = manager or SessionManager()
         self._after_id: str | None = None
+        self._tray: TrayController | None = None
 
         self.root.title("Roblox Multi-Launcher")
         self.root.geometry("820x540")
@@ -150,6 +249,14 @@ class MultiLauncherApp:
         self.toolbar.pack(fill="x")
         self._build_button(self.toolbar, "Refresh", self.refresh_sessions).pack(side="left", padx=(0, 6))
         self._build_button(self.toolbar, "Unlock Existing", self.on_unlock).pack(side="left", padx=(0, 6))
+        self._build_button(self.toolbar, "Doctor", self.on_doctor).pack(side="left", padx=(0, 6))
+        self._build_button(self.toolbar, "+ Add Slot", self.on_add_slot, bg=ACCENT, fg=BG).pack(
+            side="left", padx=(0, 6)
+        )
+        if is_tray_available():
+            self._build_button(self.toolbar, "Minimize to Tray", self.on_minimize_to_tray).pack(
+                side="right"
+            )
 
         table_frame = tk.Frame(self.root, bg=BG, padx=16, pady=8)
         table_frame.pack(fill="both", expand=True)
@@ -373,6 +480,54 @@ class MultiLauncherApp:
         finally:
             self._update_guard_pill()
 
+    def on_add_slot(self) -> None:
+        def _create(slot: SlotConfig) -> None:
+            created = self.manager.add_slot(slot)
+            self.log(f"added slot {created.id} ({created.kind.value})")
+            self.refresh_sessions()
+
+        AddSlotDialog(self.root, on_create=_create)
+
+    def on_doctor(self) -> None:
+        report, guard = self.manager.doctor()
+        lines = [
+            f"MS Store Roblox (UWP): {'OK' if report.uwp_available else 'Missing'}"
+            + (f"\n  {report.uwp_aumid}" if report.uwp_aumid else ""),
+            f"Win32 Roblox Player: {'OK' if report.win32_available else 'Missing'}"
+            + (f"\n  {report.win32_exe}" if report.win32_exe else ""),
+            f"Google Chrome: {'OK' if report.chrome_available else 'Missing'}"
+            + (f"\n  {report.chrome_exe}" if report.chrome_exe else ""),
+            f"Singleton Guard: {'Active' if guard.active else 'Inactive'}"
+            + (f"\n  {guard.error}" if guard.error else ""),
+        ]
+        if report.warnings:
+            lines.append("\nWarnings:")
+            for warning in report.warnings:
+                lines.append(f"- {warning}")
+        messagebox.showinfo("System Check (Doctor)", "\n".join(lines), parent=self.root)
+
+    def on_minimize_to_tray(self) -> None:
+        if self._tray is None:
+            self._tray = TrayController(
+                on_show=lambda: self.root.after(0, self.show_from_tray),
+                on_unlock=lambda: self.root.after(0, self.on_unlock),
+                on_quit=lambda: self.root.after(0, self.on_close),
+            )
+        if self._tray.start():
+            self.root.withdraw()
+            self.log("minimized to system tray (singleton guard stays active)")
+        else:
+            messagebox.showinfo(
+                "Tray Unavailable",
+                "Install optional tray deps with: pip install pystray Pillow",
+                parent=self.root,
+            )
+
+    def show_from_tray(self) -> None:
+        self.root.deiconify()
+        self.root.lift()
+        self.refresh_sessions()
+
     def on_close(self) -> None:
         if self._after_id is not None:
             try:
@@ -380,6 +535,9 @@ class MultiLauncherApp:
             except tk.TclError:
                 pass
             self._after_id = None
+        if self._tray is not None:
+            self._tray.stop()
+            self._tray = None
         self.manager.shutdown()
         self.root.destroy()
 
