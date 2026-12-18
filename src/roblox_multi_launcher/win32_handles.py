@@ -17,6 +17,13 @@ ObjectNameInformation = 1
 ObjectTypeInformation = 2
 
 STATUS_INFO_LENGTH_MISMATCH = 0xC0000004
+STATUS_BUFFER_OVERFLOW = 0x80000005
+STATUS_BUFFER_TOO_SMALL = 0xC0000023
+_RETRY_BUFFER_STATUSES = (
+    STATUS_INFO_LENGTH_MISMATCH,
+    STATUS_BUFFER_OVERFLOW,
+    STATUS_BUFFER_TOO_SMALL,
+)
 PROCESS_DUP_HANDLE = 0x0040
 DUPLICATE_CLOSE_SOURCE = 0x00000001
 DUPLICATE_SAME_ACCESS = 0x00000002
@@ -126,8 +133,8 @@ def _query_unicode_string(ntdll, handle_value: int, info_class: int) -> str | No
             ctypes.byref(needed),
         )
         unsigned_status = status & 0xFFFFFFFF
-        if unsigned_status == STATUS_INFO_LENGTH_MISMATCH and needed.value > size:
-            size = needed.value + 64
+        if unsigned_status in _RETRY_BUFFER_STATUSES:
+            size = max(size * 2, needed.value + 64)
             continue
         if status < 0:
             return None

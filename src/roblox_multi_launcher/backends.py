@@ -55,7 +55,7 @@ def is_roblox_process(name: str, exe: str) -> bool:
     lower_exe = (exe or "").lower()
     if lower_name in WIN32_ROBLOX_EXES:
         return True
-    if lower_name == UWP_HOST_EXE and "roblox" in lower_exe:
+    if lower_name == UWP_HOST_EXE and (not lower_exe or "roblox" in lower_exe):
         return True
     return False
 
