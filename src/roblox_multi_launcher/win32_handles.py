@@ -50,7 +50,7 @@ class OBJECT_NAME_INFORMATION(ctypes.Structure):
 class OBJECT_TYPE_INFORMATION(ctypes.Structure):
     _fields_ = [
         ("TypeName", UNICODE_STRING),
-        ("Reserved", ctypes.c_ulong * 22),
+        ("Reserved", ctypes.c_uint32 * 22),
     ]
 
 
@@ -59,11 +59,11 @@ class SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX(ctypes.Structure):
         ("Object", ctypes.c_void_p),
         ("UniqueProcessId", ctypes.c_size_t),
         ("HandleValue", ctypes.c_size_t),
-        ("GrantedAccess", ctypes.c_ulong),
-        ("CreatorBackTraceIndex", ctypes.c_ushort),
-        ("ObjectTypeIndex", ctypes.c_ushort),
-        ("HandleAttributes", ctypes.c_ulong),
-        ("Reserved", ctypes.c_ulong),
+        ("GrantedAccess", ctypes.c_uint32),
+        ("CreatorBackTraceIndex", ctypes.c_uint16),
+        ("ObjectTypeIndex", ctypes.c_uint16),
+        ("HandleAttributes", ctypes.c_uint32),
+        ("Reserved", ctypes.c_uint32),
     ]
 
 
