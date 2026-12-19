@@ -17,6 +17,13 @@ ObjectNameInformation = 1
 ObjectTypeInformation = 2
 
 STATUS_INFO_LENGTH_MISMATCH = 0xC0000004
+STATUS_BUFFER_OVERFLOW = 0x80000005
+STATUS_BUFFER_TOO_SMALL = 0xC0000023
+_RETRY_BUFFER_STATUSES = (
+    STATUS_INFO_LENGTH_MISMATCH,
+    STATUS_BUFFER_OVERFLOW,
+    STATUS_BUFFER_TOO_SMALL,
+)
 PROCESS_DUP_HANDLE = 0x0040
 DUPLICATE_CLOSE_SOURCE = 0x00000001
 DUPLICATE_SAME_ACCESS = 0x00000002
@@ -43,7 +50,7 @@ class OBJECT_NAME_INFORMATION(ctypes.Structure):
 class OBJECT_TYPE_INFORMATION(ctypes.Structure):
     _fields_ = [
         ("TypeName", UNICODE_STRING),
-        ("Reserved", ctypes.c_ulong * 22),
+        ("Reserved", ctypes.c_uint32 * 22),
     ]
 
 
@@ -52,11 +59,11 @@ class SYSTEM_HANDLE_TABLE_ENTRY_INFO_EX(ctypes.Structure):
         ("Object", ctypes.c_void_p),
         ("UniqueProcessId", ctypes.c_size_t),
         ("HandleValue", ctypes.c_size_t),
-        ("GrantedAccess", ctypes.c_ulong),
-        ("CreatorBackTraceIndex", ctypes.c_ushort),
-        ("ObjectTypeIndex", ctypes.c_ushort),
-        ("HandleAttributes", ctypes.c_ulong),
-        ("Reserved", ctypes.c_ulong),
+        ("GrantedAccess", ctypes.c_uint32),
+        ("CreatorBackTraceIndex", ctypes.c_uint16),
+        ("ObjectTypeIndex", ctypes.c_uint16),
+        ("HandleAttributes", ctypes.c_uint32),
+        ("Reserved", ctypes.c_uint32),
     ]
 
 
@@ -126,8 +133,8 @@ def _query_unicode_string(ntdll, handle_value: int, info_class: int) -> str | No
             ctypes.byref(needed),
         )
         unsigned_status = status & 0xFFFFFFFF
-        if unsigned_status == STATUS_INFO_LENGTH_MISMATCH and needed.value > size:
-            size = needed.value + 64
+        if unsigned_status in _RETRY_BUFFER_STATUSES:
+            size = max(size * 2, needed.value + 64)
             continue
         if status < 0:
             return None
