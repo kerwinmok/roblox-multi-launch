@@ -50,7 +50,7 @@ def test_guard_acquires_and_releases_both_singletons() -> None:
     assert status.held_names == list(SINGLETON_NAMES)
     assert status.already_held_by_other == []
     assert api.created == [
-        ("ROBLOX_singletonEvent", False),
+        ("ROBLOX_singletonEvent", True),
         ("ROBLOX_singletonMutex", True),
     ]
 

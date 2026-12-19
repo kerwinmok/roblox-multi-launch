@@ -1,0 +1,45 @@
+name: build-exe
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.24"
+          cache-dependency-path: app/go.mod
+
+      - name: test and vet
+        working-directory: app
+        run: |
+          go test -v ./...
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go vet ./...
+
+      - name: build RobloxMultiInstance.exe
+        working-directory: app
+        run: |
+          mkdir -p ../dist
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -ldflags="-H=windowsgui -s -w" -o ../dist/RobloxMultiInstance.exe ./cmd/multi-instance
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RobloxMultiInstance
+          path: dist/RobloxMultiInstance.exe
+
+      - name: attach to release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "${GITHUB_REF_NAME}" dist/RobloxMultiInstance.exe --clobber
