@@ -14,6 +14,20 @@ A tiny, one-step Windows 10/11 app that lets you run multiple Roblox instances a
 
 You can also run **`start.bat`** if you cloned the repo (runs the `.exe`, or builds it if Go is installed).
 
+### Quick PowerShell install + shortcut
+
+Desktop shortcut (downloads, saves shortcut on Desktop, and launches):
+
+```powershell
+$dir = "$env:LOCALAPPDATA\RobloxMultiInstance"; $exe = "$dir\RobloxMultiInstance.exe"; New-Item -ItemType Directory -Force -Path $dir | Out-Null; Invoke-WebRequest "https://github.com/kerwinmok/roblox-multi-launch/releases/latest/download/RobloxMultiInstance.exe" -OutFile $exe; $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Roblox Multi-Instance.lnk"); $s.TargetPath = $exe; $s.WorkingDirectory = $dir; $s.Save(); Start-Process $exe
+```
+
+Downloads folder shortcut (downloads, saves shortcut in Downloads, and launches):
+
+```powershell
+$dir = "$env:LOCALAPPDATA\RobloxMultiInstance"; $exe = "$dir\RobloxMultiInstance.exe"; New-Item -ItemType Directory -Force -Path $dir | Out-Null; Invoke-WebRequest "https://github.com/kerwinmok/roblox-multi-launch/releases/latest/download/RobloxMultiInstance.exe" -OutFile $exe; $dl = (New-Object -ComObject Shell.Application).NameSpace('shell:Downloads').Self.Path; $s = (New-Object -ComObject WScript.Shell).CreateShortcut("$dl\Roblox Multi-Instance.lnk"); $s.TargetPath = $exe; $s.WorkingDirectory = $dir; $s.Save(); Start-Process $exe
+```
+
 ## Scope
 
 This project stays strictly limited to OS singleton mutex management and launching:
