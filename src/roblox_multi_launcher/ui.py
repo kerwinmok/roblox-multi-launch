@@ -343,7 +343,7 @@ class MultiLauncherApp:
             self.log("running outside windows — preview mode (launching disabled)")
             self._update_guard_pill()
             return
-        status = self.manager.ensure_guard(auto_unlock_existing=False)
+        status = self.manager.ensure_guard(auto_unlock_existing=True)
         if status.active:
             self.log(f"singleton guard active: {', '.join(status.held_names)}")
         elif status.error:

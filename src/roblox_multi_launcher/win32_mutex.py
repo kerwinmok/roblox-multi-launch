@@ -12,7 +12,7 @@ from .models import GuardStatus
 
 SINGLETON_NAMES: tuple[str, ...] = ("ROBLOX_singletonEvent", "ROBLOX_singletonMutex")
 SINGLETON_INITIAL_OWNER: dict[str, bool] = {
-    "ROBLOX_singletonEvent": False,
+    "ROBLOX_singletonEvent": True,
     "ROBLOX_singletonMutex": True,
 }
 
@@ -62,10 +62,9 @@ class SingletonGuard:
     """Holds Windows named mutexes matching Roblox's singleton object names.
 
     In Windows' session BaseNamedObjects namespace, Mutex and Event objects share
-    the same name space. Pre-creating ROBLOX_singletonEvent (without initial
-    ownership) and ROBLOX_singletonMutex (with ownership) prevents additional
-    Win32 Roblox clients from tripping the single-instance exit check without
-    injecting into or modifying Roblox.
+    the same name space. Pre-creating and owning ROBLOX_singletonEvent and
+    ROBLOX_singletonMutex prevents additional Win32 Roblox clients from tripping
+    the single-instance exit check without injecting into or modifying Roblox.
     """
 
     def __init__(
