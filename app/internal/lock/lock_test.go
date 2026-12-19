@@ -2,6 +2,7 @@ package lock
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -57,8 +58,21 @@ func TestAcquireIdempotentAndRelease(t *testing.T) {
 	if !reflect.DeepEqual(st.Held, SingletonNames) {
 		t.Fatalf("held = %v, want %v", st.Held, SingletonNames)
 	}
-	if st.Title != "Multiple Instances: ON" {
+	if st.Title != "Multiple Instances" {
 		t.Fatalf("unexpected title: %q", st.Title)
+	}
+	if st.StatusTag != "ACTIVE" {
+		t.Fatalf("unexpected status tag: %q", st.StatusTag)
+	}
+	if len(st.Instructions) != 2 {
+		t.Fatalf("expected 2 instructions, got %v", st.Instructions)
+	}
+	joined := strings.Join(st.Instructions, " ")
+	if !strings.Contains(joined, "browser window or profile") || !strings.Contains(joined, "Microsoft Store") {
+		t.Fatalf("expected browser & Microsoft Store instructions, got %q", joined)
+	}
+	if strings.Contains(st.Footer, "(X)") || !strings.Contains(strings.ToLower(st.Footer), "taskbar") {
+		t.Fatalf("unexpected footer: %q", st.Footer)
 	}
 
 	// Second acquire is a no-op.
@@ -119,6 +133,15 @@ func TestAtomicRollbackAndRetry(t *testing.T) {
 	st := cl.Acquire()
 	if st.Active {
 		t.Fatalf("expected inactive when second mutex is blocked")
+	}
+	if st.StatusTag != "WAITING" {
+		t.Fatalf("expected WAITING status tag, got %q", st.StatusTag)
+	}
+	if len(st.Instructions) != 2 || !strings.Contains(strings.ToLower(st.Instructions[0]), "close") {
+		t.Fatalf("unexpected waiting instructions: %v", st.Instructions)
+	}
+	if strings.Contains(st.Footer, "(X)") || !strings.Contains(strings.ToLower(st.Footer), "taskbar") {
+		t.Fatalf("unexpected waiting footer: %q", st.Footer)
 	}
 	if len(st.Held) != 0 {
 		t.Fatalf("expected partial handle rolled back, held=%v", st.Held)

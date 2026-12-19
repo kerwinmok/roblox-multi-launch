@@ -21,11 +21,14 @@ type MutexAPI interface {
 
 // State summarizes the current lock status and the text displayed in the window.
 type State struct {
-	Active   bool
-	Held     []string
-	Blocked  []string
-	Title    string
-	Subtitle string
+	Active       bool
+	Held         []string
+	Blocked      []string
+	Title        string
+	StatusTag    string
+	Subtitle     string
+	Instructions []string
+	Footer       string
 }
 
 type heldHandle struct {
@@ -63,19 +66,33 @@ func (l *CoreLock) buildState(blocked []string) State {
 	}
 	active := len(l.handles) == len(l.names) && len(blocked) == 0
 	if active {
+		instructions := []string{
+			"Launch from a new browser window or profile",
+			"Or open Microsoft Store + a browser account",
+		}
 		return State{
-			Active:   true,
-			Held:     held,
-			Title:    "Multiple Instances: ON",
-			Subtitle: "You can now open multiple Roblox windows.\nTuck this window away — close it (X) to exit.",
+			Active:       true,
+			Held:         held,
+			Title:        "Multiple Instances",
+			StatusTag:    "ACTIVE",
+			Subtitle:     instructions[0] + "\n" + instructions[1],
+			Instructions: instructions,
+			Footer:       "Keep open while playing  ·  Drag anywhere  ·  Close from taskbar",
 		}
 	}
+	instructions := []string{
+		"Close any open Roblox window once",
+		"Turns green automatically when ready",
+	}
 	return State{
-		Active:   false,
-		Held:     held,
-		Blocked:  blocked,
-		Title:    "Waiting — close open Roblox first",
-		Subtitle: "Close your open Roblox window once.\nThis will turn green automatically.",
+		Active:       false,
+		Held:         held,
+		Blocked:      blocked,
+		Title:        "Close Roblox First",
+		StatusTag:    "WAITING",
+		Subtitle:     instructions[0] + "\n" + instructions[1],
+		Instructions: instructions,
+		Footer:       "Checking automatically  ·  Drag anywhere  ·  Close from taskbar",
 	}
 }
 
