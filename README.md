@@ -6,11 +6,11 @@ A tiny, one-step Windows 10/11 app that lets you run multiple Roblox instances a
 
 1. Download **`RobloxMultiInstance.exe`** (~1.1 MB) from Releases:
    `https://github.com/kerwinmok/roblox-multi-launch/releases/latest/download/RobloxMultiInstance.exe`
-2. Double-click it. A small visible window opens showing **`Multiple Instances: ON`**.
-   - If you already had a Roblox window open, it shows **`Waiting — close open Roblox first`** and turns green automatically once you close that window.
-3. Tuck the window onto another virtual desktop (it stays visible in your taskbar and never hides to the tray).
-4. Open multiple Roblox windows normally — Microsoft Store + Chrome, or multiple desktop clients.
-5. When you're done, close the window (`X`). It releases its mutex handles and exits completely.
+2. Double-click it. A minimal frameless status card opens (no title bar or `X` button) showing **`Multiple Instances · ACTIVE`** with quick launch instructions:
+   - Launch from a new browser window or profile, or open Microsoft Store + a browser account.
+   - If you already had a Roblox window open, it shows **`Close Roblox First · WAITING`** and turns green automatically once you close that window.
+3. Drag anywhere on the card to move it, or tuck it onto another virtual desktop (it stays visible in your taskbar and never hides to the tray).
+4. When you're done, close it from the Windows taskbar (right-click -> Close window) or press `Alt+F4`. It releases its mutex handles and exits completely.
 
 You can also run **`start.bat`** if you cloned the repo (runs the `.exe`, or builds it if Go is installed).
 

@@ -4,6 +4,7 @@ package main
 
 import (
 	"runtime"
+	"strconv"
 	"syscall"
 	"unsafe"
 
@@ -16,22 +17,25 @@ const (
 	appMutexName    = `Local\RobloxMultiInstance_Window`
 
 	clientWidth  int32 = 380
-	clientHeight int32 = 145
+	clientHeight int32 = 178
 
 	timerRetryID uintptr = 1
 	retryMs      uintptr = 2000
 
-	wsOverlapped  = 0x00000000
-	wsCaption     = 0x00C00000
+	wsPopup       = 0x80000000
 	wsSysMenu     = 0x00080000
 	wsMinimizeBox = 0x00020000
 	wsVisible     = 0x10000000
-	windowStyle   = wsOverlapped | wsCaption | wsSysMenu | wsMinimizeBox | wsVisible
+	windowStyle   = wsPopup | wsSysMenu | wsMinimizeBox | wsVisible
+	windowExStyle = 0x00040000 // WS_EX_APPWINDOW: visible in taskbar & Win+Tab without caption/X
 
-	wmDestroy = 0x0002
-	wmPaint   = 0x000F
-	wmClose   = 0x0010
-	wmTimer   = 0x0113
+	wmDestroy   = 0x0002
+	wmPaint     = 0x000F
+	wmClose     = 0x0010
+	wmNCHitTest = 0x0084
+	wmTimer     = 0x0113
+
+	htCaption = 2
 
 	swRestore = 9
 	swShow    = 5
@@ -43,55 +47,69 @@ const (
 
 	idcArrow = 32512
 
-	dtLeft      = 0x00000000
-	dtWordBreak = 0x00000010
+	dtLeft       = 0x00000000
+	dtRight      = 0x00000002
+	dtWordBreak  = 0x00000010
+	dtSingleLine = 0x00000020
 
-	transparentBk = 1
-	fwRegular     = 400
-	fwBold        = 700
+	transparentBk  = 1
+	nullPen        = 8
+	fwRegular      = 400
+	fwSemiBold     = 600
 	defaultCharSet = 1
-	cleartypeQual = 5
+	cleartypeQual  = 5
+
+	dwmwaUseImmersiveDarkMode   = 20
+	dwmwaWindowCornerPreference = 33
+	dwmwaBorderColor            = 34
+	dwmwcpRound                 = 2
 )
 
 var (
 	user32   = syscall.NewLazyDLL("user32.dll")
 	gdi32    = syscall.NewLazyDLL("gdi32.dll")
 	kernel32 = syscall.NewLazyDLL("kernel32.dll")
+	dwmapi   = syscall.NewLazyDLL("dwmapi.dll")
 
-	procGetModuleHandleW  = kernel32.NewProc("GetModuleHandleW")
-	procSetProcessDPIAware = user32.NewProc("SetProcessDPIAware")
-	procGetDC             = user32.NewProc("GetDC")
-	procReleaseDC         = user32.NewProc("ReleaseDC")
-	procGetSystemMetrics  = user32.NewProc("GetSystemMetrics")
-	procLoadCursorW       = user32.NewProc("LoadCursorW")
-	procRegisterClassExW  = user32.NewProc("RegisterClassExW")
-	procAdjustWindowRectEx = user32.NewProc("AdjustWindowRectEx")
-	procCreateWindowExW   = user32.NewProc("CreateWindowExW")
-	procShowWindow        = user32.NewProc("ShowWindow")
-	procUpdateWindow      = user32.NewProc("UpdateWindow")
-	procFindWindowW       = user32.NewProc("FindWindowW")
+	procGetModuleHandleW    = kernel32.NewProc("GetModuleHandleW")
+	procSetProcessDPIAware  = user32.NewProc("SetProcessDPIAware")
+	procGetDC               = user32.NewProc("GetDC")
+	procReleaseDC           = user32.NewProc("ReleaseDC")
+	procGetSystemMetrics    = user32.NewProc("GetSystemMetrics")
+	procLoadCursorW         = user32.NewProc("LoadCursorW")
+	procRegisterClassExW    = user32.NewProc("RegisterClassExW")
+	procAdjustWindowRectEx  = user32.NewProc("AdjustWindowRectEx")
+	procCreateWindowExW     = user32.NewProc("CreateWindowExW")
+	procShowWindow          = user32.NewProc("ShowWindow")
+	procUpdateWindow        = user32.NewProc("UpdateWindow")
+	procFindWindowW         = user32.NewProc("FindWindowW")
 	procSetForegroundWindow = user32.NewProc("SetForegroundWindow")
-	procGetMessageW       = user32.NewProc("GetMessageW")
-	procTranslateMessage  = user32.NewProc("TranslateMessage")
-	procDispatchMessageW  = user32.NewProc("DispatchMessageW")
-	procDefWindowProcW    = user32.NewProc("DefWindowProcW")
-	procBeginPaint        = user32.NewProc("BeginPaint")
-	procEndPaint          = user32.NewProc("EndPaint")
-	procFillRect          = user32.NewProc("FillRect")
-	procDrawTextW         = user32.NewProc("DrawTextW")
-	procSetTimer          = user32.NewProc("SetTimer")
-	procKillTimer         = user32.NewProc("KillTimer")
-	procInvalidateRect    = user32.NewProc("InvalidateRect")
-	procDestroyWindow     = user32.NewProc("DestroyWindow")
-	procPostQuitMessage   = user32.NewProc("PostQuitMessage")
+	procGetMessageW         = user32.NewProc("GetMessageW")
+	procTranslateMessage    = user32.NewProc("TranslateMessage")
+	procDispatchMessageW    = user32.NewProc("DispatchMessageW")
+	procDefWindowProcW      = user32.NewProc("DefWindowProcW")
+	procBeginPaint          = user32.NewProc("BeginPaint")
+	procEndPaint            = user32.NewProc("EndPaint")
+	procFillRect            = user32.NewProc("FillRect")
+	procFrameRect           = user32.NewProc("FrameRect")
+	procDrawTextW           = user32.NewProc("DrawTextW")
+	procSetTimer            = user32.NewProc("SetTimer")
+	procKillTimer           = user32.NewProc("KillTimer")
+	procInvalidateRect      = user32.NewProc("InvalidateRect")
+	procDestroyWindow       = user32.NewProc("DestroyWindow")
+	procPostQuitMessage     = user32.NewProc("PostQuitMessage")
 
-	procGetDeviceCaps     = gdi32.NewProc("GetDeviceCaps")
-	procCreateSolidBrush  = gdi32.NewProc("CreateSolidBrush")
-	procCreateFontW       = gdi32.NewProc("CreateFontW")
-	procSelectObject      = gdi32.NewProc("SelectObject")
-	procSetTextColor      = gdi32.NewProc("SetTextColor")
-	procSetBkMode         = gdi32.NewProc("SetBkMode")
-	procDeleteObject      = gdi32.NewProc("DeleteObject")
+	procGetDeviceCaps    = gdi32.NewProc("GetDeviceCaps")
+	procCreateSolidBrush = gdi32.NewProc("CreateSolidBrush")
+	procCreateFontW      = gdi32.NewProc("CreateFontW")
+	procSelectObject     = gdi32.NewProc("SelectObject")
+	procGetStockObject   = gdi32.NewProc("GetStockObject")
+	procEllipse          = gdi32.NewProc("Ellipse")
+	procSetTextColor     = gdi32.NewProc("SetTextColor")
+	procSetBkMode        = gdi32.NewProc("SetBkMode")
+	procDeleteObject     = gdi32.NewProc("DeleteObject")
+
+	procDwmSetWindowAttribute = dwmapi.NewProc("DwmSetWindowAttribute")
 )
 
 type point struct {
@@ -144,12 +162,17 @@ var (
 	guard        *lock.PinnedGuard
 	currentState lock.State
 	timerActive  bool
+	dwmRounded   bool
 
 	bgBrush      uintptr
+	dividerBrush uintptr
+	borderBrush  uintptr
 	greenBrush   uintptr
 	amberBrush   uintptr
 	titleFont    uintptr
-	subtitleFont uintptr
+	tagFont      uintptr
+	bodyFont     uintptr
+	footerFont   uintptr
 )
 
 func rgb(r, g, b byte) uintptr {
@@ -189,7 +212,24 @@ func makeFont(px int32, weight int32) uintptr {
 	return h
 }
 
-func drawText(hdc uintptr, text string, r *rect, color uintptr, font uintptr) {
+func applyModernFrame(hwnd uintptr) bool {
+	if procDwmSetWindowAttribute.Find() != nil {
+		return false
+	}
+
+	dark := uint32(1)
+	procDwmSetWindowAttribute.Call(hwnd, dwmwaUseImmersiveDarkMode, uintptr(unsafe.Pointer(&dark)), unsafe.Sizeof(dark))
+
+	cornerPref := uint32(dwmwcpRound)
+	hr, _, _ := procDwmSetWindowAttribute.Call(hwnd, dwmwaWindowCornerPreference, uintptr(unsafe.Pointer(&cornerPref)), unsafe.Sizeof(cornerPref))
+
+	borderColor := uint32(rgb(42, 48, 58)) // #2a303a
+	procDwmSetWindowAttribute.Call(hwnd, dwmwaBorderColor, uintptr(unsafe.Pointer(&borderColor)), unsafe.Sizeof(borderColor))
+
+	return hr == 0
+}
+
+func drawText(hdc uintptr, text string, r *rect, color uintptr, font uintptr, flags uintptr) {
 	u16, err := syscall.UTF16FromString(text)
 	if err != nil || len(u16) <= 1 {
 		return
@@ -201,7 +241,7 @@ func drawText(hdc uintptr, text string, r *rect, color uintptr, font uintptr) {
 		uintptr(unsafe.Pointer(&u16[0])),
 		uintptr(len(u16)-1),
 		uintptr(unsafe.Pointer(r)),
-		dtLeft|dtWordBreak,
+		flags,
 	)
 	if oldFont != 0 {
 		procSelectObject.Call(hdc, oldFont)
@@ -221,36 +261,102 @@ func paintWindow(hwnd uintptr) {
 	full := rect{Left: 0, Top: 0, Right: w, Bottom: h}
 	procFillRect.Call(hdc, uintptr(unsafe.Pointer(&full)), bgBrush)
 
-	bar := rect{Left: 0, Top: 0, Right: sc(6), Bottom: h}
-	titleColor := rgb(251, 191, 36) // #fbbf24 amber
-	barBrush := amberBrush
-	if currentState.Active {
-		titleColor = rgb(74, 222, 128) // #4ade80 green
-		barBrush = greenBrush
+	// On Windows 10 (no DWM rounded frame), draw a clean 1px rectangular hairline border.
+	if !dwmRounded {
+		procFrameRect.Call(hdc, uintptr(unsafe.Pointer(&full)), borderBrush)
 	}
-	procFillRect.Call(hdc, uintptr(unsafe.Pointer(&bar)), barBrush)
+
+	accentColor := rgb(251, 191, 36) // #fbbf24 amber
+	dotBrush := amberBrush
+	if currentState.Active {
+		accentColor = rgb(74, 222, 128) // #4ade80 green
+		dotBrush = greenBrush
+	}
+
+	// Solid status indicator dot (no harsh vertical stripe or black outline).
+	hNullPen, _, _ := procGetStockObject.Call(nullPen)
+	oldPen, _, _ := procSelectObject.Call(hdc, hNullPen)
+	oldBrush, _, _ := procSelectObject.Call(hdc, dotBrush)
+	procEllipse.Call(hdc, uintptr(sc(22)), uintptr(sc(26)), uintptr(sc(32)), uintptr(sc(36)))
+	if oldBrush != 0 {
+		procSelectObject.Call(hdc, oldBrush)
+	}
+	if oldPen != 0 {
+		procSelectObject.Call(hdc, oldPen)
+	}
 
 	procSetBkMode.Call(hdc, transparentBk)
 
+	// Header row: title on the left, subtle status tag on the right.
 	titleRect := rect{
-		Left:   sc(22),
-		Top:    sc(24),
-		Right:  w - sc(20),
-		Bottom: sc(60),
+		Left:   sc(42),
+		Top:    sc(21),
+		Right:  w - sc(112),
+		Bottom: sc(44),
 	}
-	drawText(hdc, currentState.Title, &titleRect, titleColor, titleFont)
+	drawText(hdc, currentState.Title, &titleRect, rgb(243, 244, 246), titleFont, dtLeft|dtSingleLine)
 
-	subRect := rect{
-		Left:   sc(22),
-		Top:    sc(64),
-		Right:  w - sc(20),
-		Bottom: h - sc(18),
+	tagRect := rect{
+		Left:   w - sc(110),
+		Top:    sc(24),
+		Right:  w - sc(22),
+		Bottom: sc(42),
 	}
-	drawText(hdc, currentState.Subtitle, &subRect, rgb(203, 213, 225), subtitleFont)
+	drawText(hdc, currentState.StatusTag, &tagRect, accentColor, tagFont, dtRight|dtSingleLine)
+
+	// Hairline horizontal divider.
+	divider := rect{
+		Left:   sc(22),
+		Top:    sc(52),
+		Right:  w - sc(22),
+		Bottom: sc(52) + maxInt32(1, sc(1)),
+	}
+	procFillRect.Call(hdc, uintptr(unsafe.Pointer(&divider)), dividerBrush)
+
+	// Numbered launch instructions.
+	y := int32(66)
+	for i, line := range currentState.Instructions {
+		numRect := rect{
+			Left:   sc(22),
+			Top:    sc(y + 1),
+			Right:  sc(36),
+			Bottom: sc(y + 22),
+		}
+		drawText(hdc, strconv.Itoa(i+1), &numRect, rgb(107, 114, 128), tagFont, dtLeft|dtSingleLine)
+
+		lineRect := rect{
+			Left:   sc(40),
+			Top:    sc(y),
+			Right:  w - sc(22),
+			Bottom: sc(y + 24),
+		}
+		drawText(hdc, line, &lineRect, rgb(203, 213, 225), bodyFont, dtLeft|dtWordBreak)
+		y += 28
+	}
+
+	// Muted footer hint.
+	footerRect := rect{
+		Left:   sc(22),
+		Top:    h - sc(30),
+		Right:  w - sc(22),
+		Bottom: h - sc(12),
+	}
+	drawText(hdc, currentState.Footer, &footerRect, rgb(107, 114, 128), footerFont, dtLeft|dtSingleLine)
+}
+
+func maxInt32(a, b int32) int32 {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	switch message {
+	case wmNCHitTest:
+		// Allow dragging the frameless card from anywhere on its surface.
+		return htCaption
+
 	case wmPaint:
 		paintWindow(hwnd)
 		return 0
@@ -258,7 +364,7 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 	case wmTimer:
 		if wParam == timerRetryID && guard != nil {
 			next := guard.Acquire()
-			changed := next.Active != currentState.Active || next.Title != currentState.Title
+			changed := next.Active != currentState.Active || next.Title != currentState.Title || next.StatusTag != currentState.StatusTag
 			currentState = next
 			if currentState.Active {
 				procKillTimer.Call(hwnd, timerRetryID)
@@ -283,12 +389,13 @@ func wndProc(hwnd uintptr, message uint32, wParam, lParam uintptr) uintptr {
 		return 0
 
 	case wmDestroy:
-		for _, obj := range []uintptr{titleFont, subtitleFont, greenBrush, amberBrush, bgBrush} {
+		for _, obj := range []uintptr{titleFont, tagFont, bodyFont, footerFont, greenBrush, amberBrush, bgBrush, dividerBrush, borderBrush} {
 			if obj != 0 {
 				procDeleteObject.Call(obj)
 			}
 		}
-		titleFont, subtitleFont, greenBrush, amberBrush, bgBrush = 0, 0, 0, 0, 0
+		titleFont, tagFont, bodyFont, footerFont = 0, 0, 0, 0
+		greenBrush, amberBrush, bgBrush, dividerBrush, borderBrush = 0, 0, 0, 0, 0
 		procPostQuitMessage.Call(0)
 		return 0
 	}
@@ -326,11 +433,15 @@ func main() {
 		}
 	}()
 
-	bgBrush, _, _ = procCreateSolidBrush.Call(rgb(15, 23, 42))     // #0f172a
-	greenBrush, _, _ = procCreateSolidBrush.Call(rgb(34, 197, 94)) // #22c55e
+	bgBrush, _, _ = procCreateSolidBrush.Call(rgb(17, 19, 23))      // #111317
+	dividerBrush, _, _ = procCreateSolidBrush.Call(rgb(34, 39, 48)) // #222730
+	borderBrush, _, _ = procCreateSolidBrush.Call(rgb(42, 48, 58))  // #2a303a
+	greenBrush, _, _ = procCreateSolidBrush.Call(rgb(34, 197, 94))  // #22c55e
 	amberBrush, _, _ = procCreateSolidBrush.Call(rgb(245, 158, 11)) // #f59e0b
-	titleFont = makeFont(18, fwBold)
-	subtitleFont = makeFont(13, fwRegular)
+	titleFont = makeFont(15, fwSemiBold)
+	tagFont = makeFont(11, fwSemiBold)
+	bodyFont = makeFont(13, fwRegular)
+	footerFont = makeFont(11, fwRegular)
 
 	hInstance, _, _ := procGetModuleHandleW.Call(0)
 	hCursor, _, _ := procLoadCursorW.Call(0, idcArrow)
@@ -348,7 +459,7 @@ func main() {
 	}
 
 	wr := rect{Left: 0, Top: 0, Right: sc(clientWidth), Bottom: sc(clientHeight)}
-	procAdjustWindowRectEx.Call(uintptr(unsafe.Pointer(&wr)), windowStyle, 0, 0)
+	procAdjustWindowRectEx.Call(uintptr(unsafe.Pointer(&wr)), windowStyle, 0, windowExStyle)
 	winW := wr.Right - wr.Left
 	winH := wr.Bottom - wr.Top
 
@@ -364,7 +475,7 @@ func main() {
 	}
 
 	hwnd, _, _ := procCreateWindowExW.Call(
-		0,
+		windowExStyle,
 		uintptr(unsafe.Pointer(classPtr)),
 		uintptr(unsafe.Pointer(titlePtr)),
 		windowStyle,
@@ -379,6 +490,8 @@ func main() {
 	if hwnd == 0 {
 		return
 	}
+
+	dwmRounded = applyModernFrame(hwnd)
 
 	procShowWindow.Call(hwnd, swShow)
 	procUpdateWindow.Call(hwnd)
