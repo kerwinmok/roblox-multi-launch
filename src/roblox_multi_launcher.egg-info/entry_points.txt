@@ -1,3 +1,0 @@
-[console_scripts]
-rml = roblox_multi_launcher.cli:main
-rml-ui = roblox_multi_launcher.ui:main
