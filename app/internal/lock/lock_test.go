@@ -71,7 +71,7 @@ func TestAcquireIdempotentAndRelease(t *testing.T) {
 	if !strings.Contains(joined, "browser window or profile") || !strings.Contains(joined, "Microsoft Store") {
 		t.Fatalf("expected browser & Microsoft Store instructions, got %q", joined)
 	}
-	if strings.Contains(st.Footer, "(X)") || !strings.Contains(strings.ToLower(st.Footer), "taskbar") {
+	if strings.Contains(st.Footer, "(X)") || !strings.Contains(strings.ToLower(st.Footer), "drag") {
 		t.Fatalf("unexpected footer: %q", st.Footer)
 	}
 
@@ -140,7 +140,7 @@ func TestAtomicRollbackAndRetry(t *testing.T) {
 	if len(st.Instructions) != 2 || !strings.Contains(strings.ToLower(st.Instructions[0]), "close") {
 		t.Fatalf("unexpected waiting instructions: %v", st.Instructions)
 	}
-	if strings.Contains(st.Footer, "(X)") || !strings.Contains(strings.ToLower(st.Footer), "taskbar") {
+	if strings.Contains(st.Footer, "(X)") || !strings.Contains(strings.ToLower(st.Footer), "drag") {
 		t.Fatalf("unexpected waiting footer: %q", st.Footer)
 	}
 	if len(st.Held) != 0 {

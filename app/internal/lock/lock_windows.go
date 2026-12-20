@@ -15,9 +15,10 @@ var (
 	procCloseHandle  = kernel32.NewProc("CloseHandle")
 )
 
-type winMutexAPI struct{}
+// WinMutexAPI implements MutexAPI using standard kernel32 mutex calls.
+type WinMutexAPI struct{}
 
-func (winMutexAPI) CreateMutex(name string, initialOwner bool) (uintptr, uint32) {
+func (WinMutexAPI) CreateMutex(name string, initialOwner bool) (uintptr, uint32) {
 	namePtr, err := syscall.UTF16PtrFromString(name)
 	if err != nil {
 		return 0, ErrInvalidHandle
@@ -34,12 +35,12 @@ func (winMutexAPI) CreateMutex(name string, initialOwner bool) (uintptr, uint32)
 	return h, winErr
 }
 
-func (winMutexAPI) ReleaseMutex(handle uintptr) bool {
+func (WinMutexAPI) ReleaseMutex(handle uintptr) bool {
 	ret, _, _ := procReleaseMutex.Call(handle)
 	return ret != 0
 }
 
-func (winMutexAPI) CloseHandle(handle uintptr) bool {
+func (WinMutexAPI) CloseHandle(handle uintptr) bool {
 	ret, _, _ := procCloseHandle.Call(handle)
 	return ret != 0
 }
@@ -79,7 +80,7 @@ func (g *PinnedGuard) run() {
 	defer runtime.UnlockOSThread()
 	defer close(g.done)
 
-	core := NewCoreLock(winMutexAPI{}, SingletonNames)
+	core := NewCoreLock(WinMutexAPI{}, SingletonNames)
 	defer core.Release()
 
 	for req := range g.reqs {
@@ -129,12 +130,12 @@ func (g *PinnedGuard) Close() {
 
 // TryAcquireAppInstance ensures only one visible window runs at a time.
 func TryAcquireAppInstance(name string) (uintptr, bool) {
-	h, winErr := (winMutexAPI{}).CreateMutex(name, false)
+	h, winErr := (WinMutexAPI{}).CreateMutex(name, false)
 	if h == 0 {
 		return 0, true
 	}
 	if winErr == ErrAlreadyExists {
-		(winMutexAPI{}).CloseHandle(h)
+		(WinMutexAPI{}).CloseHandle(h)
 		return 0, false
 	}
 	return h, true
@@ -143,6 +144,6 @@ func TryAcquireAppInstance(name string) (uintptr, bool) {
 // ReleaseAppHandle closes the handle returned by TryAcquireAppInstance.
 func ReleaseAppHandle(handle uintptr) {
 	if handle != 0 {
-		(winMutexAPI{}).CloseHandle(handle)
+		(WinMutexAPI{}).CloseHandle(handle)
 	}
 }

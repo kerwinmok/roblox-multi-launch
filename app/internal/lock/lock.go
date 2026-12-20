@@ -77,7 +77,7 @@ func (l *CoreLock) buildState(blocked []string) State {
 			StatusTag:    "ACTIVE",
 			Subtitle:     instructions[0] + "\n" + instructions[1],
 			Instructions: instructions,
-			Footer:       "Keep open while playing  ·  Drag anywhere  ·  Close from taskbar",
+			Footer:       "Keep open while playing  ·  Drag to move",
 		}
 	}
 	instructions := []string{
@@ -92,7 +92,7 @@ func (l *CoreLock) buildState(blocked []string) State {
 		StatusTag:    "WAITING",
 		Subtitle:     instructions[0] + "\n" + instructions[1],
 		Instructions: instructions,
-		Footer:       "Checking automatically  ·  Drag anywhere  ·  Close from taskbar",
+		Footer:       "Checking automatically  ·  Drag to move",
 	}
 }
 
