@@ -1,0 +1,10 @@
+Drop real Windows screenshots here (do not use mockups):
+
+1. status-card-active.png (display width: 420 px)
+   A tight screenshot of the 380x178 frameless dark status card showing
+   "Multiple Instances · ACTIVE" on Windows 10/11.
+
+2. multi-instance-demo.png (display width: 760 px; recommended 900–1280 px wide)
+   Two Roblox client windows open side by side on Windows with the status card visible.
+
+Once you add either file, uncomment its matching <img> tag in README.md.
